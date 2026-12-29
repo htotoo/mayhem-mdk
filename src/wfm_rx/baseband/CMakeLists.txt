@@ -8,7 +8,7 @@ set(CMAKE_EXE_LINKER_FLAGS "")
 include("${COMMON_DIR}/baseband/standalone_baseband.cmake")
 
 add_standalone_baseband(wfm_rx_bb
-    OUTPUT "${CMAKE_BINARY_DIR}/wfm_rx.ppbb"
+    OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/wfm_rx.ppbb"
     SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/wfm_rx_bb.cpp"
         "${STANDALONE_BASEBAND_DSP_DIR}/audio_dma.cpp"
@@ -21,5 +21,5 @@ add_standalone_baseband(wfm_rx_bb
         "${STANDALONE_BASEBAND_COMMON_DIR}/dsp_iir.cpp"
     INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/.."
     FLASH_SIZE 40k
-    RAM_SIZE 56k
+    RAM_SIZE 36k
 )

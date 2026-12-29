@@ -93,17 +93,21 @@ target_link_libraries(${PROJECT_NAME}.ppsi "-Wl,--print-memory-usage")
 target_link_libraries(${PROJECT_NAME}.ppsi "-Wl,-wrap,_malloc_r")
 target_link_libraries(${PROJECT_NAME}.ppsi "-Wl,-wrap,_free_r")
 
+# Cortex-M4 standalone baseband (.ppbb) built directly from common/baseband/ (self-contained).
+add_subdirectory(baseband)
+
 add_custom_command(
     OUTPUT ${PROJECT_NAME}.ppmp
-    COMMAND ${CMAKE_OBJCOPY} -v -O binary $<TARGET_FILE:${PROJECT_NAME}.ppsi> ${PROJECT_NAME}.ppmp
+    COMMAND ${CMAKE_OBJCOPY} -v -O binary $<TARGET_FILE:${PROJECT_NAME}.ppsi> ${PROJECT_NAME}.m0.bin
+    COMMAND python3 "${COMMON_DIR}/config/bundle_ppmp.py"
+        ${PROJECT_NAME}.m0.bin
+        "${CMAKE_CURRENT_BINARY_DIR}/baseband/wfm_rx.ppbb"
+        ${PROJECT_NAME}.ppmp
     COMMAND python3 "${COMMON_DIR}/config/create_header.py" ${PROJECT_NAME}.ppmp ${PROJECT_NAME}.h
-    DEPENDS ${PROJECT_NAME}.ppsi
+    DEPENDS ${PROJECT_NAME}.ppsi wfm_rx_bb "${CMAKE_CURRENT_BINARY_DIR}/baseband/wfm_rx.ppbb"
 )
 
 add_custom_target(
     ${PROJECT_NAME} ALL
     DEPENDS ${PROJECT_NAME}.ppmp
 )
-
-# Cortex-M4 standalone baseband (.ppbb) built directly from common/baseband/ (self-contained).
-add_subdirectory(baseband)
