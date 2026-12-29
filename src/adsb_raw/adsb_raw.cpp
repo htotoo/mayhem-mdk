@@ -12,7 +12,7 @@ AdsbRawView::AdsbRawView(NavigationView& nav)
     set_style(Theme::getInstance()->bg_darkest);
 
     const Coord sw = static_cast<Coord>(UI_POS_MAXWIDTH);
-    const Coord sh = static_cast<Coord>(UI_POS_MAXHEIGHT - 32);
+    const Coord sh = static_cast<Coord>(UI_POS_MAXHEIGHT - 16);
     text_stats.set_parent_rect({4, 44, static_cast<Coord>(sw - 8), 16});
     hex_log.set_parent_rect({0, 62, sw, static_cast<Coord>(sh - 62)});
 

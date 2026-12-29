@@ -13,7 +13,7 @@ WfmRxView::WfmRxView(NavigationView& nav)
 
     // Adjust meter/status widths to runtime screen_width (supports 240px and 320px displays)
     const Coord sw = static_cast<Coord>(UI_POS_MAXWIDTH);
-    const Coord sh = static_cast<Coord>(UI_POS_MAXHEIGHT - 32);
+    const Coord sh = static_cast<Coord>(UI_POS_MAXHEIGHT - 16);
     const Coord bar_w = static_cast<Coord>(sw - 16);
     bar_rf.set_parent_rect({8, 92, bar_w, 12});
     bar_audio.set_parent_rect({8, 130, bar_w, 12});
