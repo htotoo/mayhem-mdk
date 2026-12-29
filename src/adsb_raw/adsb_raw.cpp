@@ -60,9 +60,9 @@ AdsbRawView::AdsbRawView(NavigationView& nav)
     ipc_.crc_filter = 1U;
     ipc_.paused = 0U;
 
-    if (!baseband::run_image(kBasebandPath, ipc_)) {
+    if (!baseband::run_image(ipc_)) {
         text_stats.set_style(Theme::getInstance()->fg_red);
-        text_stats.set("BB ERR: /APPS/adsb_raw.ppbb");
+        text_stats.set("BB ERR: adsb_raw baseband");
         return;
     }
 
