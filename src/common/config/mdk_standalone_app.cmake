@@ -65,7 +65,7 @@ macro(mdk_standalone_app)
     set(USE_CPPOPT "${USE_CPPOPT} -fno-rtti -fno-exceptions -Weffc++ -Wuninitialized -fno-use-cxa-atexit")
 
     set(USE_LINK_GC yes)
-    set(USE_LTO no)
+    set(USE_LTO yes)
     set(USE_THUMB yes)
     set(USE_VERBOSE_COMPILE no)
     set(USE_FPU no)
@@ -134,6 +134,7 @@ macro(mdk_standalone_app)
 
     target_link_libraries(${PROJECT_NAME}.ppsi PRIVATE
         mdk_ui
+        "-flto"
         "-Wl,-Map=${PROJECT_NAME}.map"
         "-Wl,--print-memory-usage"
         "-Wl,-wrap,_malloc_r"
