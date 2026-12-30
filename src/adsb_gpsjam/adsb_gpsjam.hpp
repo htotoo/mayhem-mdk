@@ -57,7 +57,7 @@ struct GpsJamSummary {
 //  - Sorted per-aircraft NIC / NACp / status table (jammed aircraft pinned on top)
 class GpsJamDashboard : public Widget {
    public:
-    static constexpr size_t kHistoryLen = 112U;
+    static constexpr size_t kHistoryLen = 160U;  // Covers up to 320px+ wide displays
     static constexpr size_t kMaxAircraft = 32U;
 
     explicit GpsJamDashboard(Rect parent_rect)

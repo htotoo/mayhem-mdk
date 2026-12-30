@@ -5,7 +5,7 @@ Self-contained single-file Standalone API v5 app (`.ppmp` with embedded 1090 MHz
 - **NIC (Navigation Integrity Category)** from Airborne Position frames (TC 0, TC 9–18, TC 20–22)
 - **NACp (Navigation Accuracy Category - Position)** & **SIL** from Operational Status frames (TC 31)
 - **Sudden Drop Detector** (`DRP`) when a previously healthy aircraft drops to degraded/jammed GPS
-- **Graphical + Textual UI**: color-coded status card (`TISZTA / ENYHE ZAVAR / GPS ZAVAR!`), interference `%` gauge, live 3.5-minute sparkline trend graph, and per-aircraft `ICAO / Callsign / NIC / NACp / Status` table (affected aircraft pinned at top).
+- **Graphical + Textual UI**: color-coded status card (`CLEAR (OK) / LOW WARN / GPS JAM!`), interference `%` gauge, live 3.5-minute sparkline trend graph, and per-aircraft `ICAO / Callsign / NIC / NACp / Status` table (affected aircraft pinned at top).
 
 ## Build
 

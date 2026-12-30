@@ -143,22 +143,22 @@ void GpsJamDashboard::paint(Painter& painter) {
                                  : level_color(summary_.jam_pct, has_eval);
 
     const char* status_text = "NO DATA";
-    const char* status_sub = "Varakozas ADS-B jelekre...";
+    const char* status_sub = "Waiting for ADS-B frames...";
     if (!summary_.bb_ok) {
-        status_text = "BB HIBA";
-        status_sub = "Baseband inditas sikertelen";
+        status_text = "BB ERROR";
+        status_sub = "Baseband startup failed";
     } else if (!has_eval) {
-        status_text = "KERESES";
-        status_sub = (summary_.total_ac > 0) ? "Van gep, NIC/NACp varas..." : "Varakozas 1090 MHz jelekre";
+        status_text = "SCANNING";
+        status_sub = (summary_.total_ac > 0) ? "Aircraft seen, awaiting NIC/NACp" : "Listening on 1090 MHz...";
     } else if (summary_.jam_pct >= 10U || summary_.jammed_ac >= 2U) {
-        status_text = "GPS ZAVAR!";
-        status_sub = "Eros GNSS/GPS zavaras eszlelve";
+        status_text = "GPS JAM!";
+        status_sub = "High GNSS/GPS interference detected";
     } else if (summary_.jam_pct >= 2U || summary_.jammed_ac > 0 || summary_.degraded_ac > 0) {
-        status_text = "ENYHE ZAVAR";
-        status_sub = "Romlo GPS pontossag a kozelben";
+        status_text = "LOW WARN";
+        status_sub = "Degraded GPS accuracy nearby";
     } else {
-        status_text = "TISZTA (OK)";
-        status_sub = "Nincs GPS zavar a kornyeken";
+        status_text = "CLEAR (OK)";
+        status_sub = "No GPS interference detected";
     }
 
     // Colored status pill on top-left of card
@@ -172,7 +172,7 @@ void GpsJamDashboard::paint(Painter& painter) {
     const Coord pct_x = static_cast<Coord>(card_x + card_w - static_cast<Coord>(pct_str.size() * 8) - 6);
     painter.draw_string({pct_x, static_cast<Coord>(card_y + 5)}, pct_style, pct_str);
 
-    // Hungarian textual verdict line (5x8)
+    // Textual verdict line (5x8)
     painter.draw_string({static_cast<Coord>(card_x + 5), static_cast<Coord>(card_y + 25)}, s5_light, status_sub);
 
     // Horizontal segmented interference gauge (y: +35..+44)
@@ -214,7 +214,7 @@ void GpsJamDashboard::paint(Painter& painter) {
     // Graph header & reference lines
     const Style s5_graph{font::fixed_5x8(), Color(12, 16, 24), Color::light_grey()};
     painter.draw_string({static_cast<Coord>(gr_x + 3), static_cast<Coord>(gr_y + 2)}, s5_graph,
-                        "Zavar trend (2s/oszlop)  ES:" + to_string_dec_uint(summary_.adsb_frames));
+                        "Jam trend (2s/col)       ES:" + to_string_dec_uint(summary_.adsb_frames));
 
     const Coord plot_top = static_cast<Coord>(gr_y + 12);
     const Coord plot_h = static_cast<Coord>(gr_h - 14);
@@ -246,7 +246,7 @@ void GpsJamDashboard::paint(Painter& painter) {
 
     // --- 3. Per-Aircraft Table (y: 116..bottom) ---
     const Coord tbl_y = static_cast<Coord>(y0 + 116);
-    painter.draw_string({static_cast<Coord>(x0 + 4), tbl_y}, s5_dark, "ICAO   CALLSIGN NIC NAC ALLAPOT");
+    painter.draw_string({static_cast<Coord>(x0 + 4), tbl_y}, s5_dark, "ICAO   CALLSIGN NIC NAC STATUS");
     painter.draw_hline({static_cast<Coord>(x0 + 4), static_cast<Coord>(tbl_y + 9)}, static_cast<Coord>(w - 8), border_c);
 
     const Coord list_top = static_cast<Coord>(tbl_y + 12);
@@ -259,7 +259,7 @@ void GpsJamDashboard::paint(Painter& painter) {
         painter.draw_string(
             {static_cast<Coord>(x0 + 4), static_cast<Coord>(list_top + 4)},
             *Theme::getInstance()->fg_light,
-            "Nincs meg vett repulogep...");
+            "No aircraft received yet...");
         return;
     }
 

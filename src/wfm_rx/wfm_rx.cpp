@@ -11,15 +11,21 @@ WfmRxView::WfmRxView(NavigationView& nav)
     : nav_{nav} {
     set_style(Theme::getInstance()->bg_darkest);
 
-    // Adjust meter/status widths to runtime screen_width (supports 240px and 320px displays)
+    // Adjust layout dynamically to runtime screen_width / screen_height (240x320, 320x240, etc.)
     const Coord sw = static_cast<Coord>(UI_POS_MAXWIDTH);
     const Coord sh = static_cast<Coord>(UI_POS_MAXHEIGHT - 16);
     const Coord bar_w = static_cast<Coord>(sw - 16);
     bar_rf.set_parent_rect({8, 92, bar_w, 12});
     bar_audio.set_parent_rect({8, 130, bar_w, 12});
-    text_bb_status.set_parent_rect({8, 200, bar_w, 16});
-    text_telemetry.set_parent_rect({8, 220, bar_w, 16});
-    text_hint.set_parent_rect({8, static_cast<Coord>(sh - 22), bar_w, 16});
+    if (sh >= 260) {
+        text_bb_status.set_parent_rect({8, 200, bar_w, 16});
+        text_telemetry.set_parent_rect({8, 220, bar_w, 16});
+        text_hint.set_parent_rect({8, static_cast<Coord>(sh - 22), bar_w, 16});
+    } else {
+        text_bb_status.set_parent_rect({8, 190, bar_w, 16});
+        text_telemetry.set_parent_rect({8, 206, bar_w, 16});
+        text_hint.hidden(true);
+    }
 
     add_children({
         &field_frequency,
