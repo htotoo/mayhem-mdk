@@ -4,19 +4,13 @@ Self-contained Standalone API v5 Wideband FM receiver example for `mayhem-mdk` u
 
 ## Build
 
-Builds both `wfm_rx.ppmp` (Cortex-M0 UI) and `wfm_rx.ppbb` (Cortex-M4 baseband) with zero external repo dependencies:
+Builds a single self-contained `wfm_rx.ppmp` (Cortex-M0 UI + embedded Cortex-M4 baseband) with zero external repo dependencies:
 
 ```sh
-# Native:
-cmake -DCMAKE_TOOLCHAIN_FILE=../common/config/arm-none-eabi-toolchain.cmake -B build -S .
-make -C build -j
-
-# Or via Docker:
-./build.sh
+./mbt wfm_rx
 ```
 
 ## Install
 
-Copy both files to `/APPS/` on the SD card:
+Copy the bundled file from `src/output_ppmp/` to `/APPS/` on the SD card:
 - `/APPS/wfm_rx.ppmp`
-- `/APPS/wfm_rx.ppbb`

@@ -8,14 +8,12 @@ Self-contained Standalone API v5 1090 MHz Mode-S / ADS-B receiver that prints de
 ## Build
 
 ```sh
-# Using native mbt (no Docker):
 ./mbt adsb_raw
 ```
 
 ## Install
 
-Copy both files from `src/output_ppmp/` to `/APPS/` on the SD card:
+Copy the single bundled file from `src/output_ppmp/` to `/APPS/` on the SD card:
 - `/APPS/adsb_raw.ppmp`
-- `/APPS/adsb_raw.ppbb`
 
 Launch **Receive → ADS-B Raw**.

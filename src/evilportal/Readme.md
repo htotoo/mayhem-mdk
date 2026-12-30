@@ -7,11 +7,10 @@ captured-credential count. For authorized security-awareness / pentest use.
 
 # Build
 
-## with docker
-docker build -t arm-docker-build ../common/config
-docker run --rm -v $PWD:/src -v $PWD/../common/:/src/common/ -w /src arm-docker-build bash -c "cmake -DCMAKE_TOOLCHAIN_FILE=common/config/arm-none-eabi-toolchain.cmake -B build -S."
-docker run --rm -v $PWD:/src -v $PWD/../common/:/src/common/ -w /src arm-docker-build bash -c "make -C build -j3"
+```sh
+./mbt evilportal
+```
 
-Output: build/evilportal.ppmp and build/evilportal.h
-Copy build/evilportal.h into ESP32-Portapack/Source/extapps/ and register
-it with PPHandler::add_app to include it as an ext-app.
+Output: `src/output_ppmp/evilportal.ppmp` and `src/output_h/evilportal.h`.
+Copy `src/output_h/evilportal.h` into ESP32-Portapack/Source/extapps/ and register
+it with `PPHandler::add_app` to include it as an ext-app.

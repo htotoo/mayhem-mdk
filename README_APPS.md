@@ -6,7 +6,7 @@ Because standalone apps do not depend on the main firmware's internal `message.h
 
 ---
 
-## 1. Quick Start: Building with `./mbt` (No Docker Needed)
+## 1. Quick Start: Building with `./mbt`
 
 The repository includes a lightweight native build tool (`./mbt`) that automatically downloads the required `arm-none-eabi-gcc 9.2.1` toolchain into `armbin/` and collects all outputs into `src/output_ppmp/` and `src/output_h/`.
 
@@ -39,8 +39,6 @@ The repository includes a lightweight native build tool (`./mbt`) that automatic
 - `src/output_h/<app>.h` — C byte array header ready to embed into the ESP32-S3 I2C external module firmware.
 
 If an app includes a `baseband/` folder, the Cortex-M0 UI and Cortex-M4 baseband are automatically combined into **one single `.ppmp` file** (128-byte aligned with a 16-byte `PPBB` trailer). This single file works identically from the SD card and over I2C with no separate `.ppbb` file required.
-
-*(Docker build scripts `build.sh` and `src/docker_buildall.sh` remain available as an alternative.)*
 
 ---
 

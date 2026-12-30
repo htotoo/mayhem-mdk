@@ -13,8 +13,7 @@ All the design files are in the pcb folder. They are set up so you can let [JLCP
 ## How to compile
 The software consists of two separate parts:
 - **Standalone Apps** (`.ppmp`, with optional embedded Cortex-M4 RF baseband) executed on the PortaPack.
-  - Full guide (creating apps, `./mbt` native build without Docker, using the radio/audio/baseband API, and the ADS-B GPS Jammer Detector example): **[README_APPS.md](README_APPS.md)**
-  - Legacy Docker build guide: [src/uart/Readme.md](src/uart/Readme.md)
+  - Full guide (creating apps, `./mbt` native build tool, using the radio/audio/baseband API, and the ADS-B GPS Jammer Detector example): **[README_APPS.md](README_APPS.md)**
 - **Firmware for the ESP32-S3** external module:
   - The guide can be found [here](src/portapack-external-module/README.md)
   - Note: ESP-IDF version 5.4 introduced a breaking change in the I2C subsystem. So use the latest version of 5.3.

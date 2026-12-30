@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Simplified native (Docker-free) build tool for mayhem-mdk standalone apps,
+# Native build tool for mayhem-mdk standalone apps,
 # modeled after portapack-mayhem's mbt + armbin (GCC 9.2.1).
 
 set -euo pipefail
@@ -208,7 +208,7 @@ mbt_resolve_generator() {
 }
 
 # Stage an app + src/common into build_mbt/stage/<app> using hardlinks (0 extra disk,
-# real directories for CMake GLOB_RECURSE, avoids Docker root-owned build/ and common/).
+# real directories for CMake GLOB_RECURSE, keeps source tree clean of build/ and common/).
 mbt_stage_app() {
     local app="$1"
     local src_app="$SRC_DIR/$app"
