@@ -44,6 +44,8 @@ class StringBoardWidget : public Widget {
 
     void set_scale(const TuningScale* scale) {
         scale_ = scale;
+        full_redraw_ = true;
+        dirty_mask_ = 0xFFU;
         set_dirty();
     }
 
@@ -51,6 +53,14 @@ class StringBoardWidget : public Widget {
     void tick_animation();
 
     void paint(Painter& painter) override;
+    void on_focus() override {
+        dirty_mask_ |= static_cast<uint8_t>(1U << selected_string_);
+        set_dirty();
+    }
+    void on_blur() override {
+        dirty_mask_ |= static_cast<uint8_t>(1U << selected_string_);
+        set_dirty();
+    }
     bool on_touch(TouchEvent event) override;
     bool on_key(KeyEvent event) override;
     bool on_encoder(EncoderEvent delta) override;
@@ -58,13 +68,17 @@ class StringBoardWidget : public Widget {
    private:
     const TuningScale* scale_{nullptr};
     uint8_t visual_amp_[KsSynthIPC::kNumStrings]{};
+    uint8_t prev_drawn_amp_[KsSynthIPC::kNumStrings]{};
+    uint8_t dirty_mask_{0xFFU};
+    bool full_redraw_{true};
     uint8_t phase_{0};
+    uint8_t anim_div_{0};
     int8_t last_touch_string_{-1};
     uint8_t selected_string_{0};
-    bool any_vibrating_{false};
 
     int8_t y_to_string(Coord screen_y) const;
     uint8_t x_to_pluck_pos(Coord screen_x) const;
+    void draw_string_lane(Painter& painter, size_t i, bool draw_badge);
     void trigger_string(uint8_t idx, uint8_t velocity, uint8_t pluck_pos);
 };
 

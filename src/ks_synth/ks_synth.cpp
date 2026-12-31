@@ -40,24 +40,40 @@ constexpr int8_t kSin16[16] = {
 /* StringBoardWidget *******************************************************/
 
 void StringBoardWidget::update_telemetry(const volatile uint8_t* env_array) {
-    bool active = false;
     for (size_t i = 0; i < KsSynthIPC::kNumStrings; ++i) {
         const uint8_t e = env_array[i];
         if (e > visual_amp_[i]) {
             visual_amp_[i] = e;
         } else if (visual_amp_[i] > e) {
-            // Smooth decay toward M4 telemetry
             visual_amp_[i] = static_cast<uint8_t>((static_cast<uint16_t>(visual_amp_[i]) * 3U + e) >> 2);
-            if (e == 0 && visual_amp_[i] < 4) visual_amp_[i] = 0;
+            if (e == 0 && visual_amp_[i] < 6) visual_amp_[i] = 0;
         }
-        if (visual_amp_[i] > 0) active = true;
     }
-    any_vibrating_ = active;
 }
 
 void StringBoardWidget::tick_animation() {
-    if (any_vibrating_) {
-        phase_ = static_cast<uint8_t>((phase_ + 3U) & 15U);
+    // Run visual string animation at ~15 Hz (every 4th 60 Hz framesync) to avoid LCD tearing.
+    if (++anim_div_ < 4U) {
+        return;
+    }
+    anim_div_ = 0U;
+
+    uint8_t mask = 0U;
+    for (size_t i = 0; i < KsSynthIPC::kNumStrings; ++i) {
+        const uint8_t amp = visual_amp_[i];
+        const uint8_t prev = prev_drawn_amp_[i];
+        if (amp >= 6U) {
+            // Actively vibrating string
+            mask |= static_cast<uint8_t>(1U << i);
+        } else if (prev >= 6U) {
+            // Just settled back to rest -> redraw straight line once, then stay completely static
+            mask |= static_cast<uint8_t>(1U << i);
+        }
+    }
+
+    if (mask != 0U) {
+        phase_ = static_cast<uint8_t>((phase_ + 4U) & 15U);
+        dirty_mask_ |= mask;
         set_dirty();
     }
 }
@@ -88,93 +104,127 @@ uint8_t StringBoardWidget::x_to_pluck_pos(Coord screen_x) const {
 
 void StringBoardWidget::trigger_string(uint8_t idx, uint8_t velocity, uint8_t pluck_pos) {
     if (idx >= KsSynthIPC::kNumStrings) return;
+    if (selected_string_ != idx) {
+        dirty_mask_ |= static_cast<uint8_t>(1U << selected_string_);
+    }
     selected_string_ = idx;
     visual_amp_[idx] = 100U;
-    any_vibrating_ = true;
+    dirty_mask_ |= static_cast<uint8_t>(1U << idx);
     if (on_pluck) {
         on_pluck(idx, velocity, pluck_pos);
     }
     set_dirty();
 }
 
-void StringBoardWidget::paint(Painter& painter) {
+void StringBoardWidget::draw_string_lane(Painter& painter, size_t i, bool draw_badge) {
     const Rect r = screen_rect();
-    const Color wood_bg(24, 16, 12);      // Dark rosewood soundboard
-    const Color soundhole_bg(12, 8, 6);   // Darker acoustic soundhole strip
-    const Color nut_col(160, 145, 120);   // Bone nut on left
-    const Color bridge_col(140, 95, 55);  // Wooden bridge on right
+    const Color wood_bg(24, 16, 12);
+    const Color soundhole_bg(12, 8, 6);
+    const Color hole_rim(72, 48, 28);
 
-    painter.fill_rectangle(r, wood_bg);
-
-    // Subtle acoustic soundhole vertical band near center-right
     const Coord hole_x = static_cast<Coord>(r.left() + (r.width() * 56) / 100);
     const Dim hole_w = static_cast<Dim>((r.width() * 22) / 100);
-    painter.fill_rectangle({hole_x, r.top(), hole_w, r.height()}, soundhole_bg);
-    painter.fill_rectangle({hole_x, r.top(), 1, r.height()}, Color(72, 48, 28));
-    painter.fill_rectangle({static_cast<Coord>(hole_x + hole_w), r.top(), 1, r.height()}, Color(72, 48, 28));
-
-    // Nut & bridge markers
     const Coord str_x0 = static_cast<Coord>(r.left() + 34);
     const Coord str_x1 = static_cast<Coord>(r.right() - 8);
     const Dim str_w = (str_x1 > str_x0) ? static_cast<Dim>(str_x1 - str_x0) : 16;
-    painter.fill_rectangle({static_cast<Coord>(str_x0 - 2), r.top(), 2, r.height()}, nut_col);
-    painter.fill_rectangle({str_x1, r.top(), 3, r.height()}, bridge_col);
-    painter.fill_rectangle({r.left(), r.top(), r.width(), 1}, Color(90, 62, 36));
 
-    const bool focused = has_focus();
+    const Coord y_top = static_cast<Coord>(r.top() + (r.height() * static_cast<int32_t>(i)) / static_cast<int32_t>(KsSynthIPC::kNumStrings));
+    const Coord y_bot = static_cast<Coord>(r.top() + (r.height() * static_cast<int32_t>(i + 1)) / static_cast<int32_t>(KsSynthIPC::kNumStrings));
+    const Coord y_mid = static_cast<Coord>((y_top + y_bot) / 2);
+    const Coord lane_top = static_cast<Coord>(y_top + ((i == 0) ? 1 : 0));
+    const Dim lane_h = (y_bot > lane_top) ? static_cast<Dim>(y_bot - lane_top) : 1;
 
-    for (size_t i = 0; i < KsSynthIPC::kNumStrings; ++i) {
-        const Coord y_top = static_cast<Coord>(r.top() + (r.height() * static_cast<int32_t>(i)) / static_cast<int32_t>(KsSynthIPC::kNumStrings));
-        const Coord y_bot = static_cast<Coord>(r.top() + (r.height() * static_cast<int32_t>(i + 1)) / static_cast<int32_t>(KsSynthIPC::kNumStrings));
-        const Coord y_mid = static_cast<Coord>((y_top + y_bot) / 2);
+    const uint8_t amp = visual_amp_[i];
+    const bool is_vib = (amp >= 6U);
 
-        // Subtle lane divider
+    // Clear ONLY this single string's horizontal strip (three small background pieces, no full-screen flash)
+    if (hole_x > str_x0) {
+        painter.fill_rectangle({str_x0, lane_top, static_cast<Dim>(hole_x - str_x0), lane_h}, wood_bg);
+    }
+    painter.fill_rectangle({hole_x, lane_top, hole_w, lane_h}, soundhole_bg);
+    painter.fill_rectangle({hole_x, lane_top, 1, lane_h}, hole_rim);
+    painter.fill_rectangle({static_cast<Coord>(hole_x + hole_w), lane_top, 1, lane_h}, hole_rim);
+    const Coord after_hole = static_cast<Coord>(hole_x + hole_w + 1);
+    if (str_x1 > after_hole) {
+        painter.fill_rectangle({after_hole, lane_top, static_cast<Dim>(str_x1 - after_hole), lane_h}, wood_bg);
+    }
+
+    if (draw_badge) {
         if (i > 0) {
             painter.fill_rectangle({r.left(), y_top, 32, 1}, Color(48, 34, 24));
         }
-
-        // Left note badge (highlighted if focused & selected, or currently vibrating)
-        const uint8_t amp = visual_amp_[i];
-        const bool is_sel = focused && (i == selected_string_);
-        const Color badge_bg = is_sel ? Color::dark_blue() : ((amp > 12) ? Color(64, 42, 18) : wood_bg);
-        const Color badge_fg = (amp > 12) ? Color::yellow() : (is_sel ? Color::white() : Color(210, 185, 145));
+        const bool is_sel = has_focus() && (i == selected_string_);
+        const Color badge_bg = is_sel ? Color::dark_blue() : (is_vib ? Color(64, 42, 18) : wood_bg);
+        const Color badge_fg = is_vib ? Color::yellow() : (is_sel ? Color::white() : Color(210, 185, 145));
         painter.fill_rectangle({r.left() + 1, static_cast<Coord>(y_top + 1), 30, static_cast<Dim>(y_bot - y_top - 2)}, badge_bg);
 
         if (scale_) {
             const Style st_note{style().font, badge_bg, badge_fg};
             painter.draw_string({r.left() + 3, static_cast<Coord>(y_mid - 8)}, st_note, scale_->note_names[i]);
         }
+    }
 
-        // String thickness: bass strings thicker (3 px -> 1 px)
-        const Dim thick = (i < 2) ? 3 : ((i < 5) ? 2 : 1);
-        const Color str_col = (amp > 15)
-                                  ? Color(255, static_cast<uint8_t>(185 + (amp / 2 > 70 ? 70 : amp / 2)), 90)
-                                  : ((i < 4) ? Color(205, 155, 85) : Color(210, 215, 225));
+    // String thickness: bass strings thicker (3 px -> 1 px)
+    const Dim thick = (i < 2) ? 3 : ((i < 5) ? 2 : 1);
+    const Color str_col = is_vib
+                              ? Color(255, static_cast<uint8_t>(185 + (amp / 2 > 70 ? 70 : amp / 2)), 90)
+                              : ((i < 4) ? Color(205, 155, 85) : Color(210, 215, 225));
 
-        if (amp < 4) {
-            painter.fill_rectangle({str_x0, static_cast<Coord>(y_mid - thick / 2), str_w, thick}, str_col);
-        } else {
-            // Animated standing-wave vibration along the string (12 segments)
-            const int32_t max_disp = ((y_bot - y_top) / 2) - 2;
-            const int32_t disp = (max_disp * static_cast<int32_t>(amp)) / 120;
-            const int32_t osc = kSin16[(phase_ + i * 3U) & 15U];
-            constexpr int32_t kSegs = 12;
-            Point prev_pt{str_x0, y_mid};
-            for (int32_t seg = 1; seg <= kSegs; ++seg) {
-                const Coord px = static_cast<Coord>(str_x0 + (str_w * seg) / kSegs);
-                // Half-sine spatial envelope (0 at nut & bridge, max at center)
-                const int32_t env_s = kSin16[(seg * 8) / kSegs];  // 0..127..0
-                const int32_t dy = (disp * osc * env_s) / (127 * 127);
-                Point cur_pt{px, static_cast<Coord>(y_mid + dy)};
-                painter.draw_line(prev_pt, cur_pt, str_col);
-                if (thick >= 2) {
-                    painter.draw_line({prev_pt.x(), static_cast<Coord>(prev_pt.y() + 1)},
-                                      {cur_pt.x(), static_cast<Coord>(cur_pt.y() + 1)},
-                                      str_col);
-                }
-                prev_pt = cur_pt;
+    if (!is_vib) {
+        painter.fill_rectangle({str_x0, static_cast<Coord>(y_mid - thick / 2), str_w, thick}, str_col);
+    } else {
+        const int32_t max_disp = ((y_bot - y_top) / 2) - 2;
+        const int32_t disp = (max_disp * static_cast<int32_t>(amp)) / 125;
+        const int32_t osc = kSin16[(phase_ + i * 3U) & 15U];
+        constexpr int32_t kSegs = 10;
+        Point prev_pt{str_x0, y_mid};
+        for (int32_t seg = 1; seg <= kSegs; ++seg) {
+            const Coord px = static_cast<Coord>(str_x0 + (str_w * seg) / kSegs);
+            const int32_t env_s = kSin16[(seg * 8) / kSegs];
+            const int32_t dy = (disp * osc * env_s) / (127 * 127);
+            Point cur_pt{px, static_cast<Coord>(y_mid + dy)};
+            painter.draw_line(prev_pt, cur_pt, str_col);
+            if (thick >= 2) {
+                painter.draw_line({prev_pt.x(), static_cast<Coord>(prev_pt.y() + 1)},
+                                  {cur_pt.x(), static_cast<Coord>(cur_pt.y() + 1)},
+                                  str_col);
             }
+            prev_pt = cur_pt;
         }
+    }
+}
+
+void StringBoardWidget::paint(Painter& painter) {
+    const Rect r = screen_rect();
+    const Color wood_bg(24, 16, 12);
+    const Color nut_col(160, 145, 120);
+    const Color bridge_col(140, 95, 55);
+
+    const bool do_full = full_redraw_ || (dirty_mask_ == 0U);
+    const uint8_t mask = do_full ? 0xFFU : dirty_mask_;
+    full_redraw_ = false;
+    dirty_mask_ = 0U;
+
+    if (do_full) {
+        // Draw static borders/nut/bridge/margins once (never cleared during string animation)
+        const Coord str_x0 = static_cast<Coord>(r.left() + 34);
+        const Coord str_x1 = static_cast<Coord>(r.right() - 8);
+        painter.fill_rectangle({r.left(), r.top(), r.width(), 1}, Color(90, 62, 36));
+        painter.fill_rectangle({r.left(), static_cast<Coord>(r.top() + 1), 32, static_cast<Dim>(r.height() - 1)}, wood_bg);
+        painter.fill_rectangle({static_cast<Coord>(str_x0 - 2), r.top(), 2, r.height()}, nut_col);
+        painter.fill_rectangle({str_x1, r.top(), 3, r.height()}, bridge_col);
+        if (r.right() > str_x1 + 3) {
+            painter.fill_rectangle({static_cast<Coord>(str_x1 + 3), r.top(), static_cast<Dim>(r.right() - (str_x1 + 3)), r.height()}, wood_bg);
+        }
+    }
+
+    for (size_t i = 0; i < KsSynthIPC::kNumStrings; ++i) {
+        if ((mask & (1U << i)) == 0U) continue;
+        const bool was_vib = (prev_drawn_amp_[i] >= 6U);
+        const bool is_vib = (visual_amp_[i] >= 6U);
+        const bool need_badge = do_full || (was_vib != is_vib) || (i == selected_string_);
+        draw_string_lane(painter, i, need_badge);
+        prev_drawn_amp_[i] = visual_amp_[i];
     }
 }
 
@@ -182,7 +232,7 @@ bool StringBoardWidget::on_touch(TouchEvent event) {
     if (event.type == TouchEvent::Type::Start) {
         focus();
         const int8_t idx = y_to_string(event.point.y());
-        if (idx >= 0) {
+        if (idx >= 0 && idx != last_touch_string_) {
             last_touch_string_ = idx;
             trigger_string(static_cast<uint8_t>(idx), 92U, x_to_pluck_pos(event.point.x()));
         }

@@ -158,19 +158,11 @@ class KarplusStrongVoice {
         const int32_t lp_a = params.pick_lp_q15;
         const int32_t lp_b = 32768 - lp_a;
         int32_t lp_state = 0;
-        int32_t dc_sum = 0;
 
         for (uint16_t i = 0; i < len_; ++i) {
             const int32_t raw = (static_cast<int32_t>(next_noise_q15()) * amp) >> 15;
             lp_state = (raw * lp_a + lp_state * lp_b) >> 15;
             ring_[i] = clamp_s16(lp_state);
-            dc_sum += ring_[i];
-        }
-
-        // Remove DC offset from noise burst so string oscillates cleanly around zero
-        const int16_t dc = static_cast<int16_t>(dc_sum / static_cast<int32_t>(len_));
-        for (uint16_t i = 0; i < len_; ++i) {
-            ring_[i] = clamp_s16(static_cast<int32_t>(ring_[i]) - dc);
         }
 
         // Pluck-position comb filter: simulates plucking at neck (warm) vs bridge (bright)
@@ -182,6 +174,16 @@ class KarplusStrongVoice {
             ring_[i] = clamp_s16(shaped);
         }
 
+        // Remove DC offset after comb shaping so the waveguide oscillates and decays cleanly to zero
+        int32_t dc_sum = 0;
+        for (uint16_t i = 0; i < len_; ++i) {
+            dc_sum += ring_[i];
+        }
+        const int32_t dc_mean = dc_sum / static_cast<int32_t>(len_);
+        for (uint16_t i = 0; i < len_; ++i) {
+            ring_[i] = clamp_s16(static_cast<int32_t>(ring_[i]) - dc_mean);
+        }
+
         env_peak_ = static_cast<int32_t>(velocity) * 200;
         active_ = true;
     }
@@ -191,15 +193,19 @@ class KarplusStrongVoice {
 
         const int32_t cur = ring_[idx_];
 
-        // Core Karplus-Strong 2-tap weighted averaging low-pass + loop decay
-        const int32_t avg = (cur * bright_q15_ + prev_sample_ * (32768 - bright_q15_)) >> 15;
+        // Core Karplus-Strong 2-tap weighted averaging low-pass + loop decay.
+        // Truncate toward zero (not arithmetic >>) so negative values never stick in a DC limit cycle.
+        const int32_t avg_num = cur * bright_q15_ + prev_sample_ * (32768 - bright_q15_);
+        const int32_t avg = (avg_num >= 0) ? (avg_num >> 15) : -((-avg_num) >> 15);
         prev_sample_ = cur;
 
         const int32_t eff_decay = muting_ ? 30200 : decay_q15_;
-        int32_t damped = (avg * eff_decay) >> 15;
+        const int32_t decay_num = avg * eff_decay;
+        const int32_t damped = (decay_num >= 0) ? (decay_num >> 15) : -((-decay_num) >> 15);
 
         // First-order allpass fractional-delay filter for exact musical tuning
-        int32_t ap_out = (((ap_c_q15_ * (damped - ap_y1_)) >> 15) + ap_x1_);
+        const int32_t ap_num = ap_c_q15_ * (damped - ap_y1_);
+        int32_t ap_out = ((ap_num >= 0) ? (ap_num >> 15) : -((-ap_num) >> 15)) + ap_x1_;
         ap_x1_ = damped;
         ap_y1_ = ap_out;
 
@@ -224,7 +230,7 @@ class KarplusStrongVoice {
             if (env_peak_ < 0) env_peak_ = 0;
         }
 
-        if (env_peak_ < 24) {
+        if (env_peak_ < 120) {
             active_ = false;
             muting_ = false;
             env_peak_ = 0;
@@ -366,8 +372,13 @@ msg_t audio_worker_fn(void*) {
                     ipc->string_env[s] = ep;
                     if (ep > 0U) ++act;
                 }
-                uint32_t pct = static_cast<uint32_t>(vu_smooth > 0 ? vu_smooth : 0) / 140U;
-                if (pct > 100U) pct = 100U;
+                uint32_t pct = 0U;
+                if (act == 0U) {
+                    vu_smooth = 0;
+                } else {
+                    pct = static_cast<uint32_t>(vu_smooth > 0 ? vu_smooth : 0) / 140U;
+                    if (pct > 100U) pct = 100U;
+                }
                 ipc->audio_level = static_cast<uint16_t>(pct);
                 ipc->active_voices = act;
             }
