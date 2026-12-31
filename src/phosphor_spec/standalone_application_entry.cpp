@@ -6,7 +6,7 @@ __attribute__((section(".standalone_application_information"), used))
 standalone_application_information_t _standalone_application_information = {
     /*.header_version = */ CURRENT_STANDALONE_APPLICATION_API_VERSION,
 
-    /*.app_name = */ "DPX Spectrum",
+    /*.app_name = */ "Phosphor Spec",
     // 16x16 RTSA phosphor spectrum icon: glowing RF peaks over a baseline
     /*.bitmap_data = */ {
         0x00, 0x00, 0x00, 0x01, 0x00, 0x03, 0x08, 0x03,

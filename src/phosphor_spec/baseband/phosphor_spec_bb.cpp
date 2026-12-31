@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Cortex-M4 real-time DPX / Digital Phosphor FFT engine.
+// Cortex-M4 real-time persistence / digital phosphor FFT engine.
 // Executes thousands of 256-point Hann-windowed FFTs per second using the M4F FPU
 // and groups them into 8 peak-detected sub-slices per ~45 ms display frame so brief
 // FHSS hops (drones, Bluetooth, LoRa, Wi-Fi bursts) stand out cleanly against noise.
 
-#include "dpx_spectrum_ipc.hpp"
+#include "phosphor_spec_ipc.hpp"
 #include "standalone_baseband.hpp"
 
 #include "dsp_decimate.hpp"
@@ -17,7 +17,7 @@
 
 namespace {
 
-constexpr size_t kN = DpxSpectrumIPC::kFftBins;  // 256
+constexpr size_t kN = PhosphorSpecIPC::kFftBins;  // 256
 constexpr float kPi = 3.14159265358979323846f;
 
 // Fast IEEE-754 log2f (~0.08 dB accuracy, zero libc calls)
@@ -40,20 +40,20 @@ inline uint8_t power_to_u8(float p2) {
     return static_cast<uint8_t>(v);
 }
 
-class DpxSpectrumProcessor : public standalone_bb::Processor {
+class PhosphorSpecProcessor : public standalone_bb::Processor {
    public:
-    DpxSpectrumProcessor() {
+    PhosphorSpecProcessor() {
         init_fft_tables();
-        configure_span(DpxSpectrumIPC::kSpan20M);
+        configure_span(PhosphorSpecIPC::kSpan20M);
 
-        if (auto* ipc = standalone_bb::ipc<DpxSpectrumIPC>()) {
+        if (auto* ipc = standalone_bb::ipc<PhosphorSpecIPC>()) {
             last_config_seq_ = ipc->config_seq;
             configure_span(ipc->span_index);
         }
     }
 
     void on_signal() override {
-        auto* ipc = standalone_bb::ipc<DpxSpectrumIPC>();
+        auto* ipc = standalone_bb::ipc<PhosphorSpecIPC>();
         if (!ipc) return;
 
         if (ipc->config_seq != last_config_seq_) {
@@ -78,7 +78,7 @@ class DpxSpectrumProcessor : public standalone_bb::Processor {
             }
         }
 
-        if (current_span_ == DpxSpectrumIPC::kSpan1M) {
+        if (current_span_ == PhosphorSpecIPC::kSpan1M) {
             const auto ch = decim4_.execute(buffer, dec_buf_);
             // 512 complex16 samples -> 2 gapless 256-pt FFTs
             if (ch.count >= kN) {
@@ -87,7 +87,7 @@ class DpxSpectrumProcessor : public standalone_bb::Processor {
                     run_fft_c16(ch.p + kN);
                 }
             }
-        } else if (current_span_ == DpxSpectrumIPC::kSpan500k) {
+        } else if (current_span_ == PhosphorSpecIPC::kSpan500k) {
             const auto ch = decim8_.execute(buffer, dec_buf_);
             // 256 complex16 samples -> 1 gapless 256-pt FFT
             if (ch.count >= kN) {
@@ -95,21 +95,21 @@ class DpxSpectrumProcessor : public standalone_bb::Processor {
             }
         } else {
             // Direct Zero-IF spans: 20M, 10M, 5M, 2.5M (2048 complex8 samples/block)
-            if (current_span_ == DpxSpectrumIPC::kSpan20M) {
+            if (current_span_ == PhosphorSpecIPC::kSpan20M) {
                 // 1 FFT every 2nd block (~4,880 FFTs/s, safe CPU margin with 0 DMA drops)
                 if ((block_in_slice_ & 1U) == 0U && buffer.count >= kN) {
                     const size_t off = (rot_offset_ & 7U) * kN;
                     ++rot_offset_;
                     run_fft_c8(buffer.p + off);
                 }
-            } else if (current_span_ == DpxSpectrumIPC::kSpan10M) {
+            } else if (current_span_ == PhosphorSpecIPC::kSpan10M) {
                 // 1 FFT every block (~4,880 FFTs/s)
                 if (buffer.count >= kN) {
                     const size_t off = (rot_offset_ & 7U) * kN;
                     ++rot_offset_;
                     run_fft_c8(buffer.p + off);
                 }
-            } else if (current_span_ == DpxSpectrumIPC::kSpan5M) {
+            } else if (current_span_ == PhosphorSpecIPC::kSpan5M) {
                 // 2 evenly spaced FFTs per block (~4,880 FFTs/s)
                 if (buffer.count >= 1024U + kN) {
                     run_fft_c8(buffer.p);
@@ -159,36 +159,36 @@ class DpxSpectrumProcessor : public standalone_bb::Processor {
         using Shift4 = dsp::decimate::FIRC8xR16x24FS4Decim4::Shift;
         using Shift8 = dsp::decimate::FIRC8xR16x24FS4Decim8::Shift;
 
-        if (span > DpxSpectrumIPC::kSpan500k) {
-            span = DpxSpectrumIPC::kSpan20M;
+        if (span > PhosphorSpecIPC::kSpan500k) {
+            span = PhosphorSpecIPC::kSpan20M;
         }
         current_span_ = span;
-        zero_if_dc_notch_ = (span <= DpxSpectrumIPC::kSpan2M5);
+        zero_if_dc_notch_ = (span <= PhosphorSpecIPC::kSpan2M5);
 
         // Choose blocks_per_slice_ so 8 slices ~= 45 ms (~22 FPS) at every span
         switch (span) {
-            case DpxSpectrumIPC::kSpan20M:
+            case PhosphorSpecIPC::kSpan20M:
                 blocks_per_slice_ = 55U;  // 440 * 102.4us = 45.1ms
                 nominal_ffts_per_sec_ = 4883U;
                 break;
-            case DpxSpectrumIPC::kSpan10M:
+            case PhosphorSpecIPC::kSpan10M:
                 blocks_per_slice_ = 28U;  // 224 * 204.8us = 45.9ms
                 nominal_ffts_per_sec_ = 4883U;
                 break;
-            case DpxSpectrumIPC::kSpan5M:
+            case PhosphorSpecIPC::kSpan5M:
                 blocks_per_slice_ = 14U;  // 112 * 409.6us = 45.9ms
                 nominal_ffts_per_sec_ = 4883U;
                 break;
-            case DpxSpectrumIPC::kSpan2M5:
+            case PhosphorSpecIPC::kSpan2M5:
                 blocks_per_slice_ = 7U;   // 56 * 819.2us = 45.9ms
                 nominal_ffts_per_sec_ = 4883U;
                 break;
-            case DpxSpectrumIPC::kSpan1M:
+            case PhosphorSpecIPC::kSpan1M:
                 decim4_.configure(taps_200k_wfm_decim_0.taps, dsp::decimate::c8_to_c32_sat_scalar, Shift4::Down);
                 blocks_per_slice_ = 11U;  // 88 * 512us = 45.1ms (4 MHz ADC)
                 nominal_ffts_per_sec_ = 3906U;
                 break;
-            case DpxSpectrumIPC::kSpan500k:
+            case PhosphorSpecIPC::kSpan500k:
             default:
                 decim8_.configure(taps_25k0_tetra_decim_0.taps, dsp::decimate::c8_to_c32_sat_scalar, Shift8::Down);
                 blocks_per_slice_ = 11U;  // 88 * 512us = 45.1ms (4 MHz ADC)
@@ -266,7 +266,7 @@ class DpxSpectrumProcessor : public standalone_bb::Processor {
     }
 
     void finish_slice() {
-        auto* ipc = standalone_bb::ipc<DpxSpectrumIPC>();
+        auto* ipc = standalone_bb::ipc<PhosphorSpecIPC>();
         if (!ipc) {
             std::memset(slice_peak_, 0, sizeof(slice_peak_));
             return;
@@ -283,7 +283,7 @@ class DpxSpectrumProcessor : public standalone_bb::Processor {
         std::memcpy(ipc->slices[write_buf][slice_idx_], slice_peak_, kN);
         std::memset(slice_peak_, 0, sizeof(slice_peak_));
 
-        if (++slice_idx_ >= DpxSpectrumIPC::kSlicesPerFrame) {
+        if (++slice_idx_ >= PhosphorSpecIPC::kSlicesPerFrame) {
             slice_idx_ = 0U;
 
             // Compute frame noise floor estimate (25th-percentile-ish average) & strongest peak bin
@@ -296,7 +296,7 @@ class DpxSpectrumProcessor : public standalone_bb::Processor {
             for (size_t x = 4; x < kN - 4; ++x) {
                 uint8_t bin_max = 0U;
                 uint16_t bin_sum = 0U;
-                for (size_t s = 0; s < DpxSpectrumIPC::kSlicesPerFrame; ++s) {
+                for (size_t s = 0; s < PhosphorSpecIPC::kSlicesPerFrame; ++s) {
                     const uint8_t v = ipc->slices[write_buf][s][x];
                     bin_sum += v;
                     if (v > bin_max) bin_max = v;
@@ -347,9 +347,9 @@ class DpxSpectrumProcessor : public standalone_bb::Processor {
 
     uint32_t last_config_seq_{0};
     volatile bool reconfig_pending_{false};
-    volatile uint8_t pending_span_{DpxSpectrumIPC::kSpan20M};
+    volatile uint8_t pending_span_{PhosphorSpecIPC::kSpan20M};
 
-    uint8_t current_span_{DpxSpectrumIPC::kSpan20M};
+    uint8_t current_span_{PhosphorSpecIPC::kSpan20M};
     bool zero_if_dc_notch_{true};
     uint32_t blocks_per_slice_{55U};
     uint32_t nominal_ffts_per_sec_{4883U};
@@ -363,7 +363,7 @@ class DpxSpectrumProcessor : public standalone_bb::Processor {
 }  // namespace
 
 int main() {
-    static DpxSpectrumProcessor processor;
+    static PhosphorSpecProcessor processor;
     standalone_bb::run(
         processor,
         baseband::Direction::Receive,

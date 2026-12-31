@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Private IPC shared between dpx_spectrum.ppmp (M0) and dpx_spectrum.ppbb (M4).
+// Private IPC shared between phosphor_spec.ppmp (M0) and phosphor_spec.ppbb (M4).
 
-#ifndef __DPX_SPECTRUM_IPC_H__
-#define __DPX_SPECTRUM_IPC_H__
+#ifndef __PHOSPHOR_SPEC_IPC_H__
+#define __PHOSPHOR_SPEC_IPC_H__
 
 #include <cstdint>
 
-struct DpxSpectrumIPC {
+struct PhosphorSpecIPC {
     static constexpr uint32_t kFftBins = 256U;
     static constexpr uint32_t kSlicesPerFrame = 8U;
 
@@ -38,4 +38,4 @@ struct DpxSpectrumIPC {
     uint8_t slices[2][kSlicesPerFrame][kFftBins];
 };
 
-#endif /* __DPX_SPECTRUM_IPC_H__ */
+#endif /* __PHOSPHOR_SPEC_IPC_H__ */

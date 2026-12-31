@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Real-Time Digital Phosphor Spectrum Analyzer (DPX / RTSA Persistence Display).
+// Real-Time Persistence Spectrum Analyzer (Phosphor Display).
 
 #pragma once
 
 #include "standalone_application.hpp"
 #include "standaloneviewmirror.hpp"
-#include "dpx_spectrum_ipc.hpp"
+#include "phosphor_spec_ipc.hpp"
 
 #include "ui/ui_widget.hpp"
 #include "ui/ui_navigation.hpp"
@@ -18,28 +18,28 @@
 
 namespace ui {
 
-// Flicker-free 2D Digital Phosphor (DPX) heatmap spectrum widget.
+// Flicker-free 2D persistence heatmap spectrum widget.
 // Accumulates 8 peak-detected FFT sub-slices per frame into a 4-bit packed
 // 256x192 density/persistence bitmap in Bank 1 static .bss (zero heap usage)
 // and blits scanline-by-scanline across any screen width (240px PortaPack / 320px PortaRF).
-class DpxCanvasWidget : public Widget {
+class PhosphorCanvasWidget : public Widget {
    public:
     static constexpr uint8_t kTrailFast = 0U;
     static constexpr uint8_t kTrailMed = 1U;
     static constexpr uint8_t kTrailLong = 2U;
     static constexpr uint8_t kTrailInf = 3U;
 
-    static constexpr uint8_t kPalDpx = 0U;
+    static constexpr uint8_t kPalHeat = 0U;
     static constexpr uint8_t kPalFire = 1U;
     static constexpr uint8_t kPalPhos = 2U;
 
     std::function<void(int16_t bin)> on_marker_changed{};
 
-    explicit DpxCanvasWidget(Rect parent_rect);
-    ~DpxCanvasWidget() override = default;
+    explicit PhosphorCanvasWidget(Rect parent_rect);
+    ~PhosphorCanvasWidget() override = default;
 
-    DpxCanvasWidget(const DpxCanvasWidget&) = delete;
-    DpxCanvasWidget& operator=(const DpxCanvasWidget&) = delete;
+    PhosphorCanvasWidget(const PhosphorCanvasWidget&) = delete;
+    PhosphorCanvasWidget& operator=(const PhosphorCanvasWidget&) = delete;
 
     void configure_rect(Rect parent_rect);
     void clear();
@@ -63,7 +63,7 @@ class DpxCanvasWidget : public Widget {
     uint8_t peak_val_at(uint8_t bin) const { return peak_val_u8_[bin]; }
 
     void push_slices(
-        const uint8_t slices[DpxSpectrumIPC::kSlicesPerFrame][DpxSpectrumIPC::kFftBins],
+        const uint8_t slices[PhosphorSpecIPC::kSlicesPerFrame][PhosphorSpecIPC::kFftBins],
         int32_t floor_u8,
         uint8_t trail_mode);
 
@@ -71,7 +71,7 @@ class DpxCanvasWidget : public Widget {
     bool on_touch(TouchEvent event) override;
 
    private:
-    static constexpr uint16_t kBins = DpxSpectrumIPC::kFftBins;  // 256
+    static constexpr uint16_t kBins = PhosphorSpecIPC::kFftBins;  // 256
     static constexpr uint16_t kRows = 192U;
     static constexpr Dim kMaxScreenW = 320;
 
@@ -83,7 +83,7 @@ class DpxCanvasWidget : public Widget {
 
     Dim disp_w_{240};
     Dim disp_h_{192};
-    uint8_t palette_{kPalDpx};
+    uint8_t palette_{kPalHeat};
     uint8_t decay_tick_{0};
     bool show_peak_{false};
     bool frozen_{false};
@@ -93,27 +93,27 @@ class DpxCanvasWidget : public Widget {
     inline void boost_cell(uint16_t bin, int32_t row, uint8_t amount);
 };
 
-class DpxSpectrumView : public View {
+class PhosphorSpecView : public View {
    public:
-    explicit DpxSpectrumView(NavigationView& nav);
-    ~DpxSpectrumView() override;
+    explicit PhosphorSpecView(NavigationView& nav);
+    ~PhosphorSpecView() override;
 
     void focus() override;
     void on_baseband_event() override;
-    std::string title() const override { return "DPX Spectrum"; }
+    std::string title() const override { return "Phosphor Spec"; }
 
    private:
     // Default 2440 MHz (2.4 GHz ISM / BLE / Wi-Fi / Drone FHSS band)
     static constexpr rf::Frequency kDefaultFrequencyHz = 2'440'000'000LL;
 
     NavigationView& nav_;
-    static DpxSpectrumIPC ipc_;
+    static PhosphorSpecIPC ipc_;
 
     bool bb_ok_{false};
     bool frozen_{false};
-    uint8_t span_index_{DpxSpectrumIPC::kSpan20M};
-    uint8_t trail_mode_{DpxCanvasWidget::kTrailMed};
-    uint8_t palette_{DpxCanvasWidget::kPalDpx};
+    uint8_t span_index_{PhosphorSpecIPC::kSpan20M};
+    uint8_t trail_mode_{PhosphorCanvasWidget::kTrailMed};
+    uint8_t palette_{PhosphorCanvasWidget::kPalHeat};
     bool show_peak_{false};
     int8_t floor_mode_{0};  // 0 = Auto, 1 = -10, 2 = 0, 3 = +10, 4 = +20
     uint32_t last_frame_seq_{0};
@@ -146,31 +146,31 @@ class DpxSpectrumView : public View {
         {UI_POS_X(3), UI_POS_Y(1) + 2},
         4,
         {
-            {"20M", DpxSpectrumIPC::kSpan20M},
-            {"10M", DpxSpectrumIPC::kSpan10M},
-            {"5M", DpxSpectrumIPC::kSpan5M},
-            {"2.5M", DpxSpectrumIPC::kSpan2M5},
-            {"1M", DpxSpectrumIPC::kSpan1M},
-            {"500k", DpxSpectrumIPC::kSpan500k},
+            {"20M", PhosphorSpecIPC::kSpan20M},
+            {"10M", PhosphorSpecIPC::kSpan10M},
+            {"5M", PhosphorSpecIPC::kSpan5M},
+            {"2.5M", PhosphorSpecIPC::kSpan2M5},
+            {"1M", PhosphorSpecIPC::kSpan1M},
+            {"500k", PhosphorSpecIPC::kSpan500k},
         }};
     Text label_trail{{UI_POS_X(8), UI_POS_Y(1) + 2, UI_POS_WIDTH(3), UI_POS_HEIGHT(1)}, "Tr:"};
     OptionsField field_trail{
         {UI_POS_X(11), UI_POS_Y(1) + 2},
         4,
         {
-            {"Fast", DpxCanvasWidget::kTrailFast},
-            {"Med", DpxCanvasWidget::kTrailMed},
-            {"Long", DpxCanvasWidget::kTrailLong},
-            {"Inf", DpxCanvasWidget::kTrailInf},
+            {"Fast", PhosphorCanvasWidget::kTrailFast},
+            {"Med", PhosphorCanvasWidget::kTrailMed},
+            {"Long", PhosphorCanvasWidget::kTrailLong},
+            {"Inf", PhosphorCanvasWidget::kTrailInf},
         }};
     Text label_pal{{UI_POS_X(16), UI_POS_Y(1) + 2, UI_POS_WIDTH(2), UI_POS_HEIGHT(1)}, "C:"};
     OptionsField field_pal{
         {UI_POS_X(18), UI_POS_Y(1) + 2},
         4,
         {
-            {"DPX", DpxCanvasWidget::kPalDpx},
-            {"Fire", DpxCanvasWidget::kPalFire},
-            {"Phos", DpxCanvasWidget::kPalPhos},
+            {"Heat", PhosphorCanvasWidget::kPalHeat},
+            {"Fire", PhosphorCanvasWidget::kPalFire},
+            {"Phos", PhosphorCanvasWidget::kPalPhos},
         }};
     Text label_pk{{UI_POS_X_RIGHT(6), UI_POS_Y(1) + 2, UI_POS_WIDTH(3), UI_POS_HEIGHT(1)}, "Pk:"};
     OptionsField field_pk{
@@ -197,8 +197,8 @@ class DpxSpectrumView : public View {
     Button btn_freeze{{UI_POS_X(14) + 4, 36, UI_POS_WIDTH(6), 20}, "Frz"};
     Text text_rate{{UI_POS_X_RIGHT(8), 38, UI_POS_WIDTH(8) - 2, UI_POS_HEIGHT(1)}, "INIT..."};
 
-    // Main full-width DPX phosphor spectrum canvas
-    DpxCanvasWidget canvas_{{0, 58, UI_POS_MAXWIDTH, 192}};
+    // Main full-width persistence phosphor spectrum canvas
+    PhosphorCanvasWidget canvas_{{0, 58, UI_POS_MAXWIDTH, 192}};
 
     // Frequency axis labels (left / center / right)
     Text text_freq_lo{{UI_POS_X(0) + 2, UI_POS_Y_BOTTOM(3), UI_POS_WIDTH(9), UI_POS_HEIGHT(1)}, ""};

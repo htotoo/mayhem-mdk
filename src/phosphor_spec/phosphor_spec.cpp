@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-#include "dpx_spectrum.hpp"
+#include "phosphor_spec.hpp"
 
 #include <cstring>
 
@@ -12,7 +12,7 @@ namespace {
 
 // 3 RTSA phosphor color palettes (16 occurrence/heat levels: 0=bg, 1=rare hop, 15=persistent hot)
 constexpr Color kPalettes[3][16] = {
-    // 0: Classic Tektronix DPX RTSA thermal density (black -> blue -> cyan -> green -> yellow -> red -> white)
+    // 0: Persistence thermal density (black -> blue -> cyan -> green -> yellow -> red -> white)
     {
         Color(2, 4, 12),      // 0: deep midnight
         Color(8, 24, 92),     // 1: fading rare hop
@@ -96,19 +96,19 @@ constexpr SpanConfig kSpanConfigs[6] = {
 
 }  // namespace
 
-/* DpxCanvasWidget *********************************************************/
+/* PhosphorCanvasWidget *********************************************************/
 
-uint8_t DpxCanvasWidget::phosphor_[DpxCanvasWidget::kRows][DpxCanvasWidget::kBins / 2U]{};
-uint8_t DpxCanvasWidget::peak_row_[DpxCanvasWidget::kBins]{};
-uint8_t DpxCanvasWidget::peak_val_u8_[DpxCanvasWidget::kBins]{};
-uint8_t DpxCanvasWidget::x_to_bin_[DpxCanvasWidget::kMaxScreenW]{};
+uint8_t PhosphorCanvasWidget::phosphor_[PhosphorCanvasWidget::kRows][PhosphorCanvasWidget::kBins / 2U]{};
+uint8_t PhosphorCanvasWidget::peak_row_[PhosphorCanvasWidget::kBins]{};
+uint8_t PhosphorCanvasWidget::peak_val_u8_[PhosphorCanvasWidget::kBins]{};
+uint8_t PhosphorCanvasWidget::x_to_bin_[PhosphorCanvasWidget::kMaxScreenW]{};
 
-DpxCanvasWidget::DpxCanvasWidget(Rect parent_rect)
+PhosphorCanvasWidget::PhosphorCanvasWidget(Rect parent_rect)
     : Widget{parent_rect} {
     clear();
 }
 
-void DpxCanvasWidget::configure_rect(Rect parent_rect) {
+void PhosphorCanvasWidget::configure_rect(Rect parent_rect) {
     set_parent_rect(parent_rect);
     disp_w_ = (parent_rect.width() > kMaxScreenW) ? kMaxScreenW : parent_rect.width();
     if (disp_w_ < 32) disp_w_ = 32;
@@ -122,14 +122,14 @@ void DpxCanvasWidget::configure_rect(Rect parent_rect) {
     clear();
 }
 
-void DpxCanvasWidget::clear() {
+void PhosphorCanvasWidget::clear() {
     std::memset(phosphor_, 0, sizeof(phosphor_));
     std::memset(peak_row_, static_cast<uint8_t>(kRows - 1U), sizeof(peak_row_));
     std::memset(peak_val_u8_, 0, sizeof(peak_val_u8_));
     set_dirty();
 }
 
-inline void DpxCanvasWidget::boost_cell(uint16_t bin, int32_t row, uint8_t amount) {
+inline void PhosphorCanvasWidget::boost_cell(uint16_t bin, int32_t row, uint8_t amount) {
     if (row < 0 || row >= static_cast<int32_t>(kRows) || bin >= kBins) return;
     uint8_t& cell = phosphor_[row][bin >> 1];
     if ((bin & 1U) == 0U) {
@@ -143,7 +143,7 @@ inline void DpxCanvasWidget::boost_cell(uint16_t bin, int32_t row, uint8_t amoun
     }
 }
 
-void DpxCanvasWidget::decay_phosphor(uint8_t trail_mode) {
+void PhosphorCanvasWidget::decay_phosphor(uint8_t trail_mode) {
     if (trail_mode == kTrailInf) return;
 
     uint8_t step = 1U;
@@ -171,15 +171,15 @@ void DpxCanvasWidget::decay_phosphor(uint8_t trail_mode) {
     }
 }
 
-void DpxCanvasWidget::push_slices(
-    const uint8_t slices[DpxSpectrumIPC::kSlicesPerFrame][DpxSpectrumIPC::kFftBins],
+void PhosphorCanvasWidget::push_slices(
+    const uint8_t slices[PhosphorSpecIPC::kSlicesPerFrame][PhosphorSpecIPC::kFftBins],
     int32_t floor_u8,
     uint8_t trail_mode) {
     if (frozen_) return;
 
     decay_phosphor(trail_mode);
 
-    for (size_t s = 0; s < DpxSpectrumIPC::kSlicesPerFrame; ++s) {
+    for (size_t s = 0; s < PhosphorSpecIPC::kSlicesPerFrame; ++s) {
         const uint8_t* row_v = slices[s];
         int32_t prev_y = -1;
 
@@ -215,7 +215,7 @@ void DpxCanvasWidget::push_slices(
     set_dirty();
 }
 
-void DpxCanvasWidget::paint(Painter& painter) {
+void PhosphorCanvasWidget::paint(Painter& painter) {
     const Rect r = screen_rect();
     const Dim w = (disp_w_ <= r.width()) ? disp_w_ : r.width();
     const Dim h = (disp_h_ <= r.height()) ? disp_h_ : r.height();
@@ -287,7 +287,7 @@ void DpxCanvasWidget::paint(Painter& painter) {
     }
 }
 
-bool DpxCanvasWidget::on_touch(TouchEvent event) {
+bool PhosphorCanvasWidget::on_touch(TouchEvent event) {
     if (event.type == TouchEvent::Type::Start || event.type == TouchEvent::Type::Move) {
         const Rect r = screen_rect();
         if (r.width() <= 0) return false;
@@ -305,15 +305,15 @@ bool DpxCanvasWidget::on_touch(TouchEvent event) {
     return false;
 }
 
-/* DpxSpectrumView *********************************************************/
+/* PhosphorSpecView *********************************************************/
 
-DpxSpectrumIPC DpxSpectrumView::ipc_{};
+PhosphorSpecIPC PhosphorSpecView::ipc_{};
 
-DpxSpectrumView::DpxSpectrumView(NavigationView& nav)
+PhosphorSpecView::PhosphorSpecView(NavigationView& nav)
     : nav_{nav} {
     set_style(Theme::getInstance()->bg_darkest);
 
-    // Dynamically size the DPX spectrum canvas between top controls and bottom frequency scale
+    // Dynamically size the persistence spectrum canvas between top controls and bottom frequency scale
     // Works natively on both PortaPack (240x320) and PortaRF (320x480) via UI_POS_* macros.
     const Coord top_y = 58;
     const Coord bottom_y = static_cast<Coord>(UI_POS_Y_BOTTOM(3) - 2);
@@ -364,9 +364,9 @@ DpxSpectrumView::DpxSpectrumView(NavigationView& nav)
     };
 
     field_step.set_by_value(5'000'000);
-    field_span.set_by_value(DpxSpectrumIPC::kSpan20M);
-    field_trail.set_by_value(DpxCanvasWidget::kTrailMed);
-    field_pal.set_by_value(DpxCanvasWidget::kPalDpx);
+    field_span.set_by_value(PhosphorSpecIPC::kSpan20M);
+    field_trail.set_by_value(PhosphorCanvasWidget::kTrailMed);
+    field_pal.set_by_value(PhosphorCanvasWidget::kPalHeat);
     field_pk.set_by_value(0);
     field_flr.set_by_value(0);
 
@@ -415,7 +415,7 @@ DpxSpectrumView::DpxSpectrumView(NavigationView& nav)
 
     update_freq_axis();
 
-    // Launch embedded Cortex-M4 DPX FFT engine
+    // Launch embedded Cortex-M4 real-time FFT engine
     ipc_ = {};
     ipc_.span_index = span_index_;
     ipc_.config_seq = 1U;
@@ -443,7 +443,7 @@ DpxSpectrumView::DpxSpectrumView(NavigationView& nav)
     }
 }
 
-DpxSpectrumView::~DpxSpectrumView() {
+PhosphorSpecView::~PhosphorSpecView() {
     receiver_model.disable();
     if (bb_ok_) {
         baseband::shutdown();
@@ -451,16 +451,16 @@ DpxSpectrumView::~DpxSpectrumView() {
     Theme::destroy();
 }
 
-void DpxSpectrumView::focus() {
+void PhosphorSpecView::focus() {
     field_frequency.focus();
 }
 
-uint32_t DpxSpectrumView::current_span_hz() const {
+uint32_t PhosphorSpecView::current_span_hz() const {
     const uint8_t idx = (span_index_ < 6U) ? span_index_ : 0U;
     return kSpanConfigs[idx].span_hz;
 }
 
-void DpxSpectrumView::apply_radio_span() {
+void PhosphorSpecView::apply_radio_span() {
     const uint8_t idx = (span_index_ < 6U) ? span_index_ : 0U;
     const auto& cfg = kSpanConfigs[idx];
 
@@ -475,14 +475,14 @@ void DpxSpectrumView::apply_radio_span() {
     }
 }
 
-std::string DpxSpectrumView::format_mhz_short(int64_t freq_hz) const {
+std::string PhosphorSpecView::format_mhz_short(int64_t freq_hz) const {
     if (freq_hz < 0) freq_hz = 0;
     const uint32_t mhz = static_cast<uint32_t>(freq_hz / 1'000'000LL);
     const uint32_t khz10 = static_cast<uint32_t>((freq_hz % 1'000'000LL) / 10'000LL);
     return to_string_dec_uint(mhz) + "." + to_string_dec_uint(khz10, 2, '0');
 }
 
-void DpxSpectrumView::update_freq_axis() {
+void PhosphorSpecView::update_freq_axis() {
     const int64_t fc = field_frequency.value();
     const int64_t half = static_cast<int64_t>(current_span_hz() / 2U);
     text_freq_lo.set(format_mhz_short(fc - half));
@@ -490,7 +490,7 @@ void DpxSpectrumView::update_freq_axis() {
     text_freq_hi.set(format_mhz_short(fc + half));
 }
 
-void DpxSpectrumView::toggle_freeze() {
+void PhosphorSpecView::toggle_freeze() {
     frozen_ = !frozen_;
     btn_freeze.set_text(frozen_ ? "Run" : "Frz");
     canvas_.set_frozen(frozen_);
@@ -501,7 +501,7 @@ void DpxSpectrumView::toggle_freeze() {
     }
 }
 
-void DpxSpectrumView::update_telemetry() {
+void PhosphorSpecView::update_telemetry() {
     const int64_t fc = field_frequency.value();
     const int64_t span = static_cast<int64_t>(current_span_hz());
     const int16_t mbin = canvas_.marker_bin();
@@ -509,7 +509,7 @@ void DpxSpectrumView::update_telemetry() {
     uint8_t bin = ipc_.peak_bin;
     uint8_t val = ipc_.peak_val_u8;
     const char* tag = "Pk:";
-    if (mbin >= 0 && mbin < static_cast<int16_t>(DpxSpectrumIPC::kFftBins)) {
+    if (mbin >= 0 && mbin < static_cast<int16_t>(PhosphorSpecIPC::kFftBins)) {
         bin = static_cast<uint8_t>(mbin);
         val = canvas_.peak_val_at(bin);
         tag = "Mk:";
@@ -548,7 +548,7 @@ void DpxSpectrumView::update_telemetry() {
     }
 }
 
-void DpxSpectrumView::on_baseband_event() {
+void PhosphorSpecView::on_baseband_event() {
     if (!bb_ok_) return;
 
     const uint32_t seq = ipc_.frame_seq;
@@ -592,5 +592,5 @@ extern "C" void initialize(const standalone_application_api_t& api) {
     standaloneViewMirror = new ui::StandaloneViewMirror(
         *context,
         {0, 16, static_cast<ui::Dim>(UI_POS_MAXWIDTH), static_cast<ui::Dim>(UI_POS_MAXHEIGHT - 16)});
-    standaloneViewMirror->push<ui::DpxSpectrumView>();
+    standaloneViewMirror->push<ui::PhosphorSpecView>();
 }
