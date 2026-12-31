@@ -6,7 +6,7 @@ __attribute__((section(".standalone_application_information"), used))
 standalone_application_information_t _standalone_application_information = {
     /*.header_version = */ CURRENT_STANDALONE_APPLICATION_API_VERSION,
 
-    /*.app_name = */ "IQ Constellation",
+    /*.app_name = */ "IQ XY Scope",
     // 16x16 constellation scope icon: crosshair + 4 QPSK cluster dots inside a circle
     /*.bitmap_data = */ {
         0x00,
