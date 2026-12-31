@@ -148,6 +148,15 @@ void sanitize_to_sam_text(const char* src, unsigned char* dst, size_t dst_cap) {
 }
 
 msg_t tts_worker_fn(void*) {
+    // Wait for standalone_bb::run() (in main) to announce STANDALONE_BB_READY first.
+    while (!chThdShouldTerminate() && !standalone_bb::should_stop()) {
+        auto* b = standalone_bb::bridge();
+        if (b && b->status == STANDALONE_BB_READY) {
+            break;
+        }
+        chThdSleepMilliseconds(1);
+    }
+
     while (!chThdShouldTerminate() && !standalone_bb::should_stop()) {
         chEvtWaitAnyTimeout(EVT_WAKE_TTS, MS2ST(50));
         if (chThdShouldTerminate() || standalone_bb::should_stop()) {
@@ -269,7 +278,7 @@ int main() {
     tts_worker_thread = chThdCreateStatic(
         sam_tts_worker_wa,
         sizeof(sam_tts_worker_wa),
-        NORMALPRIO + 10,
+        NORMALPRIO - 1,
         tts_worker_fn,
         nullptr);
 
