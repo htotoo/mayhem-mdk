@@ -42,7 +42,7 @@ standalone_application_information_t _standalone_application_information = {
         0x00,
         0x00,
     },
-    /*.icon_color = 16 bit: 5R 6G 5B (bright phosphor green-cyan)*/ 0x07F6,
+    /*.icon_color = 16 bit: 5R 6G 5B (yellow)*/ 0xFFE0,
     /*.menu_location = */ app_location_t::RX,
 
     /*.initialize = */ initialize,
