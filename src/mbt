@@ -47,6 +47,7 @@ Usage:
   ./mbt build <app|all> [options]   Same as above
   ./mbt list                        List all standalone apps in src/
   ./mbt clean [app]                 Clean native build dir (one app or all)
+  ./mbt pack <app>...               Pack built .ppmp files into output_ppmp/apps.ppapps.tar (under APPS/)
   ./mbt toolchain [--force-toolchain]
                                     Download/verify ARM GNU toolchain (GCC 9.2.1) into armbin/
   ./mbt deps                        Install Linux host dependencies (cmake, ninja, make, python3...)
@@ -297,9 +298,24 @@ mbt_clean() {
     fi
 }
 
+mbt_pack() {
+    [[ "$#" -gt 0 ]] || mbt_die "pack requires at least one app name"
+
+    local app
+    local -a files=()
+    for app in "$@"; do
+        [[ -f "$OUTPUT_PPMP/$app.ppmp" ]] || mbt_die "missing $OUTPUT_PPMP/$app.ppmp (build it first)"
+        files+=("$app.ppmp")
+    done
+
+    tar -cf "$OUTPUT_PPMP/apps.ppapps.tar" -C "$OUTPUT_PPMP" --transform 's,^,APPS/,' -- "${files[@]}"
+    mbt_log "packed ${#files[@]} apps into $OUTPUT_PPMP/apps.ppapps.tar"
+}
+
 main() {
     local cmd=""
     local target=""
+    local -a pack_apps=()
     local jobs=""
     local generator="auto"
     local toolchain_dir="${MBT_TOOLCHAIN_DIR:-$REPO_ROOT/armbin}"
@@ -360,6 +376,8 @@ main() {
             *)
                 if [[ -z "$cmd" ]]; then
                     cmd="$1"
+                elif [[ "$cmd" == "pack" ]]; then
+                    pack_apps+=("$1")
                 elif [[ -z "$target" ]]; then
                     target="$1"
                 else
@@ -395,6 +413,10 @@ main() {
             ;;
         clean)
             mbt_clean "$target"
+            exit 0
+            ;;
+        pack)
+            mbt_pack ${pack_apps[@]+"${pack_apps[@]}"}
             exit 0
             ;;
         build)
