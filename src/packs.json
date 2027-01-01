@@ -16,5 +16,14 @@
         "signalrouter",
         "sokoban",
         "spacecente"
+    ],
+    "animations": [
+        "acube",
+        "acybersea",
+        "ahal",
+        "atesseract",
+        "atorus",
+        "awarp",
+        "awormhole"
     ]
 }

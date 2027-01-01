@@ -1,9 +1,20 @@
 #!/usr/bin/env bash
-# Creates output_ppmp/<group>.ppapps.tar for every group in packs.json.
+# Creates output_ppmp/all.ppapps.tar and output_ppmp/<group>.ppapps.tar for every group in packs.json.
 
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
+
+pack() {
+    ./mbt pack "${@:2}"
+    mv output_ppmp/apps.ppapps.tar "output_ppmp/$1.ppapps.tar"
+    echo "multipack: output_ppmp/$1.ppapps.tar"
+}
+
+shopt -s nullglob
+all=(output_ppmp/*.ppmp)
+all=("${all[@]##*/}")
+pack all "${all[@]%.ppmp}"
 
 # One line per group: "<group> <app> <app> ..."
 groups="$(python3 - packs.json <<'EOF'
@@ -13,6 +24,9 @@ with open(sys.argv[1], encoding="utf-8") as f:
     packs = json.load(f)
 
 for group, apps in packs.items():
+    if group == "all":
+        print("multipack: ignoring reserved group 'all'", file=sys.stderr)
+        continue
     if not apps or not all(re.fullmatch(r"[A-Za-z0-9_-]+", n) for n in [group, *apps]):
         sys.exit(f"multipack: error: empty group or invalid name in group '{group}'")
     print(group, *apps)
@@ -20,7 +34,5 @@ EOF
 )"
 
 while read -r -a line; do
-    ./mbt pack "${line[@]:1}"
-    mv output_ppmp/apps.ppapps.tar "output_ppmp/${line[0]}.ppapps.tar"
-    echo "multipack: output_ppmp/${line[0]}.ppapps.tar"
+    [[ ${#line[@]} -eq 0 ]] || pack "${line[@]}"
 done <<<"$groups"
