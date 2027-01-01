@@ -8,4 +8,4 @@ else()
     include("${CMAKE_CURRENT_SOURCE_DIR}/../common/config/mdk_standalone_app.cmake")
 endif()
 
-mdk_standalone_app()
+mdk_standalone_app(BB_RAM_SIZE 29k)
