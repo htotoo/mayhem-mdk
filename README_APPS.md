@@ -274,4 +274,4 @@ The [`src/adsb_gpsjam/`](src/adsb_gpsjam/) app is a complete reference example c
 
 - [`src/wfm_rx/`](src/wfm_rx/) — Standalone Wideband FM stereo/mono audio receiver (`103.3 MHz`, `3.072 Msps`, `-fs/4` offset, `audio::output`, `audio_dma`, `dsp_decimate`, `dsp_demodulate`).
 - [`src/adsb_raw/`](src/adsb_raw/) — Standalone 1090 MHz ADS-B / Mode-S raw hex frame monitor with `CRC OK` / `ALL` filter.
-- [`src/uart/`](src/uart/) — Plain M0 standalone app communicating with the ESP32-S3 external module over I2C (no baseband).
+- [`src/uart_app/`](src/uart_app/) — Plain M0 standalone app communicating with the ESP32-S3 external module over I2C (no baseband).

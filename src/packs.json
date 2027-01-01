@@ -1,0 +1,20 @@
+{
+    "radio": [
+        "adsb_gpsjam",
+        "adsb_raw",
+        "am_fft_scan",
+        "iq_constellation",
+        "phosphor_spec"
+    ],
+    "games": [
+        "blastzone",
+        "iab",
+        "infjump",
+        "logicagame",
+        "retrorace",
+        "safecracker",
+        "signalrouter",
+        "sokoban",
+        "spacecente"
+    ]
+}

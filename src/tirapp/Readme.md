@@ -11,5 +11,5 @@ make -C build
 ## Build with mbt
 
 ```sh
-./mbt tir
+./mbt tirapp
 ```

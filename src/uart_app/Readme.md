@@ -9,5 +9,5 @@ make -C build
 ## Build with mbt
 
 ```sh
-./mbt uart
+./mbt uart_app
 ```

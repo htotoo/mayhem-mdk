@@ -12,5 +12,5 @@ make -C build
 ## Build with mbt
 
 ```sh
-./mbt map
+./mbt mapapp
 ```
